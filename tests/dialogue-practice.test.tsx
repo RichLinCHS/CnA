@@ -1,0 +1,26 @@
+import React from 'react';
+import {act,create,type ReactTestRenderer} from 'react-test-renderer';
+import {afterEach,expect,it,vi} from 'vitest';
+import DialoguePractice from '../components/DialoguePractice';
+vi.mock('../components/Dictation',()=>({default:()=>null}));
+vi.mock('../components/LearningCard',()=>({default:({card}:{card:{english:string}})=><article>{card.english}</article>}));
+afterEach(()=>vi.unstubAllGlobals());
+it('opens a conversation, selects messages, plays English and limits navigation',async()=>{
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const card={english:'Hello!',soundAlike:'哈喽',translation:'你好',ipa:'/həloʊ/',limitations:['提示']};
+ const onSpeak=vi.fn();let view:ReactTestRenderer;
+ await act(async()=>{view=create(<DialoguePractice dialogue={{title:'Greetings',exchanges:[{speaker:'Customer',card},{speaker:'Staff',card:{...card,english:'Welcome!'}}]}} favorites={[]} onSave={()=>{}} onSpeak={onSpeak}/>);});
+ const buttons=()=>view!.root.findAllByType('button');
+ expect(view!.root.findAllByType('article')).toHaveLength(0);
+ await act(async()=>buttons()[0].props.onClick());
+ expect(view!.root.findByType('article').children).toEqual(['Hello!']);
+ const find=(text:string)=>buttons().find(b=>b.children.join('').includes(text))!;
+ expect(find('Previous').props.disabled).toBe(true);
+ await act(async()=>find('Listen slowly').props.onClick());expect(onSpeak).toHaveBeenCalledWith('Hello!',0.7);
+ await act(async()=>find('Next message').props.onClick());
+ expect(view!.root.findByType('article').children).toEqual(['Welcome!']);
+ expect(find('Next message').props.disabled).toBe(true);
+ await act(async()=>buttons().find(b=>b.props['aria-pressed']===false)!.props.onClick());
+ expect(view!.root.findByType('article').children).toEqual(['Hello!']);
+ await act(async()=>view!.unmount());
+});

@@ -1,3 +1,4 @@
+import {simplified,validSoundAlike} from './chinese';
 import { z } from 'zod';
 
 export const inputSchema = z.object({ text: z.string().max(300, 'Use at most 300 characters.').trim().min(1, 'Enter an English word or sentence.') , inputLanguage: z.enum(['en', 'zh']).default('en') }).strict().superRefine((data, ctx) => { if (!(data.inputLanguage === 'zh' ? /[\u3400-\u9fff]/ : /[A-Za-z]/).test(data.text)) ctx.addIssue({ code: 'custom', message: data.inputLanguage === 'zh' ? 'Include Chinese text.' : 'Include an English word.' }); });
@@ -5,6 +6,8 @@ const chinese = z.string().min(1).max(1200).regex(/^[\s\S]*[\u3400-\u9fff][\s\S]
 export const cardSchema = z.object({ english: z.string().min(1).max(300), soundAlike: chinese, translation: chinese, ipa: z.string().min(3).max(1200).regex(/^\/[^/]+\/$/), limitations: z.array(z.string().min(1).max(400)).min(1).max(8) }).strict();
 export function validatePronunciation(card: Card): void {
   if (/[\u3040-\u30ff]/u.test(card.soundAlike)) throw new Error('Sound-alike must use Chinese characters, not Japanese kana.');
+  if (!validSoundAlike(card.soundAlike)) throw new Error('Sound-alike must use Chinese characters only.');
+  card.soundAlike=simplified(card.soundAlike);card.translation=simplified(card.translation);
   const normalize = (value: string) => value.replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
   // Short interjections and loanwords can legitimately share pronunciation and meaning.
   if (tokens(card.english).length >= 3 && normalize(card.soundAlike) === normalize(card.translation)) {
