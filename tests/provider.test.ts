@@ -1,5 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { structuredModel } from '../lib/server/model';
+import {validSoundAlike} from '../lib/chinese';
+it('repairs only mixed-script cards and preserves lesson content within the original deadline',async()=>{
+ vi.stubEnv('OPENAI_BASE_URL','https://integrate.api.nvidia.com/v1');vi.stubEnv('OPENAI_MODEL','nvidia/nemotron-3.5-bolt-e4b');
+ const candidate={title:'Keep this lesson',cards:[{english:'Hello',ipa:'/həloʊ/',soundAlike:'哈ย',translation:'你好'},{english:'Goodbye',ipa:'/gʊdbaɪ/',soundAlike:'古德拜',translation:'再见'}]};
+ const envelope=(v:unknown)=>Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(v)}}]});
+ const fetcher=vi.fn().mockResolvedValueOnce(envelope(candidate)).mockResolvedValueOnce(envelope({soundAlikes:['哈喽']}));vi.stubGlobal('fetch',fetcher);
+ const result=await structuredModel('lesson',{},[],v=>{const data=v as typeof candidate;if(data.cards.some(c=>!validSoundAlike(c.soundAlike)))throw new Error('Sound-alike must use Chinese characters only.');return data;});
+ expect(result.cards[0].soundAlike).toBe('哈喽');expect(result.cards[1]).toEqual(candidate.cards[1]);expect(result.title).toBe(candidate.title);
+ const repair=JSON.parse(fetcher.mock.calls[1][1].body);expect(repair.response_format.json_schema.name).toBe('soundbridge_phonetic_repair');expect(fetcher.mock.calls[0][1].signal).toBe(fetcher.mock.calls[1][1].signal);expect(fetcher).toHaveBeenCalledTimes(2);
+});
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 it('normalizes the NVIDIA Nemotron short name and disables reasoning', async()=>{
   vi.stubEnv('OPENAI_BASE_URL','https://integrate.api.nvidia.com/v1');
