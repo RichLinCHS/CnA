@@ -3,7 +3,8 @@ import {simplified,validSoundAlike} from '../lib/chinese';
 import {anchorCard} from '../lib/phonetic-anchors';
 import {pronunciationTips} from '../lib/pronunciation-tips';
 import { useInstructions } from './Instructions';
-import { useId, useState } from 'react';
+import {usePlaybackSettings} from './PlaybackSettings';
+import { useId } from 'react';
 import type { Speak } from '../lib/audio';
 import type { Card } from '../lib/schema';
 export default function LearningCard({ card: originalCard, saved, onSave, onSpeak }: { card: Card; saved: boolean; onSave: (card: Card) => void; onSpeak: Speak }) {
@@ -11,7 +12,7 @@ export default function LearningCard({ card: originalCard, saved, onSave, onSpea
   const valid=validSoundAlike(anchored.soundAlike);
   const card={...anchored,soundAlike:valid?simplified(anchored.soundAlike):'',translation:simplified(anchored.translation)};
   const { t, language } = useInstructions();
-  const [rate, setRate] = useState(1);
+  const {rate,setRate}=usePlaybackSettings();
   const speedId = useId();
   return <article className="item">
     <h3 className="english">{card.english}</h3>

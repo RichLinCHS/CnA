@@ -1,4 +1,5 @@
 'use client';
+import {PlaybackSettings} from './PlaybackSettings';
 import GenerationEta from './GenerationEta';
 import { InstructionProvider, InstructionToggle, useInstructions } from './Instructions';
 import { chooseVoice, type AudioLanguage } from '../lib/audio';
@@ -36,6 +37,13 @@ function SoundBridgeContent() {
     update(); speechSynthesis.addEventListener('voiceschanged', update);
     return () => { speechSynthesis.removeEventListener('voiceschanged', update); speechSynthesis.cancel(); active.current?.abort(); };
   }, []);
+  function changeRate(next:number) {
+    setRate(next);
+    try {localStorage.setItem('soundbridge:audio-rate',String(next));}catch{}
+    const previous=utterance.current;
+    if(previous && 'speechSynthesis' in window && (speechSynthesis.speaking||speechSynthesis.pending))speak(previous.text,next,previous.lang as AudioLanguage);
+  }
+  useEffect(()=>{try{const saved=Number(localStorage.getItem('soundbridge:audio-rate'));if([0.25,0.5,0.7,1,1.2].includes(saved))setRate(saved);}catch{}},[]);
   function speak(value: string, playbackRate = rate, audioLanguage: AudioLanguage = 'en-US') {
     if (!value.trim()) return;
     if (!('speechSynthesis' in window)) { setAudioNote('This browser does not support speech audio. Try Safari, Chrome, or Edge on a device with English voices.'); return; }
@@ -46,6 +54,8 @@ function SoundBridgeContent() {
     speech.voice = voice; speech.lang = audioLanguage; speech.rate = playbackRate; utterance.current = speech;
     setAudioNote(audioLanguage === 'en-US' && !/^en[-_]US$/i.test(voice.lang) ? 'Using an available English voice; its accent may differ from American English.' : '');
     speech.onerror = event => { if (!['interrupted', 'canceled'].includes(event.error)) setAudioNote('Audio could not play. Check your device’s speech settings and try again.'); };
+    speech.onend = () => {if(utterance.current===speech)utterance.current=null;};
+    speechSynthesis.resume();
     speechSynthesis.speak(speech);
   }
   function keepLesson(lesson: Lesson) { try { setLessons(saveLesson(localStorage, lesson)); } catch { setStorageNote('Could not save lesson. Browser storage may be blocked or full.'); } }
@@ -73,10 +83,10 @@ function SoundBridgeContent() {
   const resolvedDeck = deckSource === 'auto' ? (favorites.length ? 'favorites' : history.length ? 'history' : 'examples') : deckSource;
   const studyCards = resolvedDeck === 'favorites' ? favorites : resolvedDeck === 'history' ? history.map(item=>item.sentence) : Object.keys(vocabulary).map(word=>fallback(word)!.sentence);
   const renderCard = (card: Card, key: string) => <LearningCard key={key} card={card} saved={favorites.some(f => f.english.toLowerCase() === card.english.toLowerCase())} onSave={save} onSpeak={speak} />;
-  return <main className="wrap">
+  return <PlaybackSettings.Provider value={{rate,setRate:changeRate}}><main className="wrap">
     <header><div className="logo"><span>文 A</span> SoundBridge</div><h1>{t("English that sounds familiar.","用熟悉的中文谐音学英语。")}</h1><p>{t("Learn English using Chinese sound-alikes, meanings, and real pronunciation.","通过中文谐音、释义和英语原声学习。")}</p><InstructionToggle/></header><Account/>
     <nav className="main-tabs" aria-label="Main navigation">{[['generator','Pronunciation Generator'],['tutor','AI Tutor'],['vocabulary','My Vocabulary']].map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'primary' : 'secondary'} onClick={() => setTab(id)}>{t(label, id === 'generator' ? '发音生成器' : id === 'tutor' ? 'AI 老师' : '我的词库')}</button>)}</nav>
-    <div className="audio-toolbar">      <div className="mt-5 flex flex-wrap items-center gap-3"><label htmlFor="speed" className="!mb-0 text-sm">{t("Audio speed","播放速度")}</label><select id="speed" value={rate} onChange={e => setRate(Number(e.target.value))}><option value={0.25}>{t("Quarter speed · 0.25×","四分之一速度 · 0.25×")}</option><option value={0.5}>{t("Half speed · 0.5×","半速 · 0.5×")}</option><option value={0.7}>{t("Slow · 0.7×","慢速 · 0.7×")}</option><option value={1}>{t("Normal · 1.0×","正常 · 1.0×")}</option><option value={1.2}>{t("Fast · 1.2×","快速 · 1.2×")}</option></select></div>
+    <div className="audio-toolbar">      <div className="mt-5 flex flex-wrap items-center gap-3"><label htmlFor="speed" className="!mb-0 text-sm">{t("Audio speed","播放速度")}</label><select id="speed" value={rate} onChange={e => changeRate(Number(e.target.value))}><option value={0.25}>{t("Quarter speed · 0.25×","四分之一速度 · 0.25×")}</option><option value={0.5}>{t("Half speed · 0.5×","半速 · 0.5×")}</option><option value={0.7}>{t("Slow · 0.7×","慢速 · 0.7×")}</option><option value={1}>{t("Normal · 1.0×","正常 · 1.0×")}</option><option value={1.2}>{t("Fast · 1.2×","快速 · 1.2×")}</option></select></div>
       {audioNote && <p role="status" className="notice">{audioNote}</p>}</div>
     <div hidden={tab !== 'tutor'}><Tutor favorites={favorites} onSave={save} onSpeak={speak} onSaveLesson={keepLesson} lessons={lessons}/></div>
     <div hidden={tab !== 'generator'}>
@@ -95,5 +105,5 @@ function SoundBridgeContent() {
     <section className="panel"><h2>Saved lessons ({lessons.length})</h2>{lessons.length ? lessons.map((lesson, i) => <details key={i} className="saved-lesson"><summary>{lesson.title} · {lesson.sentences.length} sentences</summary><div className="mt-4"><LessonView lesson={lesson} favorites={favorites} onSave={save} onSpeak={speak}/></div></details>) : <p className="muted text-sm">Choose Save Lesson in the tutor to review a lesson here.</p>}</section>
     </div>
     <footer>No account required · Audio uses your device’s voices<p className="mt-2">Favorites, saved lessons, and chat history stay in this browser. Generation requests and recent conversation context are sent to the configured AI provider.</p></footer>
-  </main>;
+  </main></PlaybackSettings.Provider>;
 }
