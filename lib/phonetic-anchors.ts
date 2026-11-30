@@ -4,7 +4,7 @@ const anchors:Record<string,string>={"i'm":'艾姆',not:'纳特',in:'因',tomorr
 const referenceIpa:Record<string,string>={i:'aɪ',"haven't":'ˈhævənt',"hasn't":'ˈhæzənt',"didn't":'ˈdɪdənt',have:'hæv',has:'hæz',had:'hæd',eat:'iːt',eaten:'ˈiːtən',eating:'ˈiːtɪŋ',yet:'jɛt',already:'ɔlˈrɛdi',hungry:'ˈhʌŋɡri',today:'təˈdeɪ'};
 // American ate /eɪt/ and lunch /lʌntʃ/: Cambridge pronunciation entries.
 // These cues preserve the vowel in ate and the nasal + affricate in lunch.
-Object.assign(anchors,{ate:'诶特',a:'呃',lot:'拉特',for:'弗尔',lunch:'兰吃'});
+Object.assign(anchors,{hi:'嗨',there:'泽尔',to:'特',our:'奥尔',nail:'内尔',salon:'瑟兰',how:'豪',can:'肯',help:'赫尔普',ate:'诶特',a:'呃',lot:'拉特',for:'弗尔',lunch:'兰吃'});
 export function anchorCard(card:Card):Card {
  const words=tokens(card.english).map(w=>w.toLowerCase().replaceAll('’',"'"));
  if(!words.length)return card;

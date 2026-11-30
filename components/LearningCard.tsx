@@ -6,7 +6,7 @@ import { useInstructions } from './Instructions';
 import {usePlaybackSettings} from './PlaybackSettings';
 import { useId } from 'react';
 import type { Speak } from '../lib/audio';
-import type { Card } from '../lib/schema';
+import {tokens,type Card} from '../lib/schema';
 export default function LearningCard({ card: originalCard, saved, onSave, onSpeak }: { card: Card; saved: boolean; onSave: (card: Card) => void; onSpeak: Speak }) {
   const anchored=anchorCard(originalCard);
   const valid=validSoundAlike(anchored.soundAlike);
@@ -14,9 +14,12 @@ export default function LearningCard({ card: originalCard, saved, onSave, onSpea
   const { t, language } = useInstructions();
   const {rate,setRate}=usePlaybackSettings();
   const speedId = useId();
+  const words=tokens(card.english);
+  const groups=card.soundAlike.trim().split(/\s+/);
+  const aligned=valid && words.length===groups.length;
   return <article className="item">
     <h3 className="english">{card.english}</h3>
-    <p className="hint !mb-0">{t("Chinese sound-alike · 谐音辅助","中文谐音辅助（不是翻译）")}</p><p className="sound" lang="zh-Hans">{valid?card.soundAlike:t('Please regenerate this card: its sound-alike contains invalid characters.','请重新生成：这张卡片的谐音包含非中文字符。')}</p><button className="secondary" disabled={!valid} onClick={() => onSpeak(card.soundAlike, rate, 'zh-CN')} aria-label={`Listen to Chinese sound-alike for ${card.english}`}>{t("🔊 Sound-alike","🔊 听中文谐音")}</button>
+    <p className="hint !mb-0">{t("Chinese sound-alike · 谐音辅助","中文谐音辅助（不是翻译）")}</p>{aligned ? <div className="my-3 flex flex-wrap gap-x-4 gap-y-3" aria-label="Word-by-word pronunciation">{words.map((word,i)=><button key={i} className="flex flex-col items-center rounded-lg px-1 py-2 hover:bg-indigo-50" onClick={()=>onSpeak(word,rate)} aria-label={`Listen to word ${word}`}><span className="text-sm text-slate-600" lang="en">{word}</span><span className="text-2xl text-indigo-500 whitespace-nowrap" lang="zh-Hans">{groups[i]}</span></button>)}</div> : <p className="sound" lang="zh-Hans">{valid?card.soundAlike:t('Please regenerate this card: its sound-alike contains invalid characters.','请重新生成：这张卡片的谐音包含非中文字符。')}</p>}<button className="secondary" disabled={!valid} onClick={() => onSpeak(card.soundAlike, rate, 'zh-CN')} aria-label={`Listen to Chinese sound-alike for ${card.english}`}>{t("🔊 Sound-alike","🔊 听中文谐音")}</button>
     <p className="hint !mb-0">{t("Meaning · 中文意思","中文意思")}</p><p className="meaning" lang="zh-Hans">{card.translation}</p><button className="secondary" onClick={() => onSpeak(card.translation, rate, 'zh-CN')} aria-label={`Listen to Chinese translation for ${card.english}`}>{t("🔊 Translation","🔊 听中文翻译")}</button>
     <p className="ipa"><span className="sr-only">American English IPA: </span>{card.ipa}</p>
     {pronunciationTips(card.ipa).map(tip=><p className="hint" key={tip.en}>{t(tip.en,tip.zh)}</p>)}

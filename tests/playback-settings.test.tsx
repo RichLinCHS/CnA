@@ -16,6 +16,7 @@ it('shares the selected speed across cards and all three audio buttons',async()=
  await act(async()=>view!.root.findAllByType('select')[0].props.onChange({target:{value:'0.25'}}));
  expect(view!.root.findAllByType('select').map(s=>s.props.value)).toEqual([0.25,0.25]);
  for(const b of view!.root.findAllByType('button').filter(b=>b.props['aria-label']?.startsWith('Listen to')))await act(async()=>b.props.onClick());
- expect(speak).toHaveBeenCalledTimes(6);expect(speak.mock.calls.every(c=>c[1]===0.25)).toBe(true);
+ expect(speak).toHaveBeenCalledTimes(13);expect(speak).toHaveBeenCalledWith('ate',0.25);expect(speak.mock.calls.every(c=>c[1]===0.25)).toBe(true);
  await act(async()=>view!.unmount());
 });
+
