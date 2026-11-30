@@ -1,5 +1,6 @@
 import { boundedEnv } from './limits';
 import {validSoundAlike} from '../chinese';
+import {constrainPronunciationSchema} from './provider-schema';
 function phoneticIssues(value:unknown,path=''):string[] {
  if(Array.isArray(value))return value.flatMap((v,i)=>phoneticIssues(v,path+'['+i+']'));
  if(!value||typeof value!=='object')return [];
@@ -20,8 +21,8 @@ export async function structuredModel<T>(name: string, schema: object, messages:
     const nvidia = url.hostname === 'integrate.api.nvidia.com';
     // Keep Chinese-content checks in Zod. NVIDIA's grammar compiler can treat
     // substring patterns as whole values or stall on broad Unicode alternatives.
-    const providerSchema = nvidia ? JSON.parse(JSON.stringify(schema, (key, value) =>
-      key === 'pattern' && typeof value === 'string' && value.includes('u3400') ? undefined : value)) : schema;
+    const providerSchema = constrainPronunciationSchema(nvidia ? JSON.parse(JSON.stringify(schema, (key, value) =>
+      key === 'pattern' && typeof value === 'string' && value.includes('u3400') ? undefined : value)) : schema);
     const configuredModel = process.env.OPENAI_MODEL?.trim();
     const model = nvidia && (!configuredModel || configuredModel === 'nemotron-3-super-120b-a12b')
       ? 'nvidia/nemotron-3-super-120b-a12b' : configuredModel || 'gpt-4o-mini';
@@ -89,7 +90,7 @@ export async function structuredModel<T>(name: string, schema: object, messages:
         return structuredModel(name,schema,revised,validate,{signal});
       }
       const detail=fields?.length ? fields.map(f=>f.path.join('.')+' ('+f.code+')').join(', ') : category+(category==='non_chinese_phonetics'?' '+phoneticIssues(parsed).slice(0,3).join('; '):'');
-      throw new ApiError(502,'The AI response fields could not be validated: '+detail+'. Please try again.');
+      throw new ApiError(502,category==='non_chinese_phonetics'?'The AI could not produce a Chinese-only pronunciation aid. Your input is preserved; please retry.':'The AI response fields could not be validated: '+detail+'. Please try again.');
     }
   } catch (error) {
     if (error instanceof ApiError) throw error;
